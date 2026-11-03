@@ -60,6 +60,9 @@ export const metadata: Metadata = {
       "max-snippet": -1,
     },
   },
+  verification: {
+    google: "0aJ2mdmITuxyuAWgOGC0B3YllHHSWKpcrk2gD43bTXM",
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
