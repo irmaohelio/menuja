@@ -225,8 +225,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     </div>
   )
 
-  // Block access if trial expired and not on plans page
-  if (trial?.isBlocked && pathname !== "/admin/planos") {
+  // Block access if trial expired (but allow plans and settings so they can add CPF and pay)
+  const allowedWhenBlocked = ["/admin/planos", "/admin/configuracoes"]
+  if (trial?.isBlocked && !allowedWhenBlocked.includes(pathname)) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center gap-4 bg-gray-50 px-4">
         <p className="text-6xl">⛔</p>
