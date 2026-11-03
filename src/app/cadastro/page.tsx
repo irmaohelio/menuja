@@ -2,6 +2,7 @@
 import { useState, useEffect, Suspense } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
+import { formatCpfCnpj, getCpfCnpjError } from "@/lib/validators"
 
 const segments = [
   { value: "pizzaria", label: "🍕 Pizzaria" },
@@ -23,7 +24,7 @@ function CadastroForm() {
   const [referralCode, setReferralCode] = useState("")
   const [form, setForm] = useState({
     name: "", email: "", phone: "", password: "", confirmPassword: "",
-    storeName: "", segment: "outros",
+    storeName: "", segment: "outros", cpfCnpj: "",
   })
 
   // Read referral code from URL
@@ -135,9 +136,16 @@ function CadastroForm() {
             <div className="space-y-4">
               <h2 className="text-lg font-bold">Sua loja</h2>
               <div>
-                <label className="block text-sm font-medium mb-1">Nome da loja</label>
+                <label className="block text-sm font-medium mb-1">Nome da loja *</label>
                 <input value={form.storeName} onChange={e => update("storeName", e.target.value)}
                   className="w-full px-4 py-3 border rounded-xl focus:ring-2 focus:ring-rose-500 outline-none" placeholder="Ex: Pizzaria do João" />
+              </div>
+              <div>
+                <label className="block text-sm font-medium mb-1">CPF/CNPJ *</label>
+                <input value={form.cpfCnpj} onChange={e => update("cpfCnpj", formatCpfCnpj(e.target.value))}
+                  className="w-full px-4 py-3 border rounded-xl focus:ring-2 focus:ring-rose-500 outline-none" placeholder="000.000.000-00" />
+                {getCpfCnpjError(form.cpfCnpj) && <p className="text-xs text-red-500 mt-1">{getCpfCnpjError(form.cpfCnpj)}</p>}
+                <p className="text-xs text-gray-400 mt-1">Necessário para gerar boleto ou PIX</p>
               </div>
               <div>
                 <label className="block text-sm font-medium mb-2">Tipo de negócio</label>
@@ -152,7 +160,11 @@ function CadastroForm() {
               </div>
               <div className="flex gap-3">
                 <button onClick={() => setStep(1)} className="flex-1 py-3 border rounded-xl font-medium hover:bg-gray-50">Voltar</button>
-                <button onClick={handleRegister} disabled={loading}
+                <button onClick={() => {
+                  if (!form.storeName || !form.cpfCnpj) { setError("Preencha todos os campos"); return }
+                  if (getCpfCnpjError(form.cpfCnpj)) { setError("CPF/CNPJ inválido"); return }
+                  handleRegister()
+                }} disabled={loading}
                   className="flex-1 py-3 bg-rose-600 text-white rounded-xl font-bold hover:bg-rose-700 transition disabled:opacity-50">
                   {loading ? "Criando..." : "Criar loja 🚀"}
                 </button>

@@ -8,10 +8,15 @@ import { slugify } from '@/lib/utils'
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json()
-    const { name, email, phone, password, storeName, segment, referralCode } = body
+    const { name, email, phone, password, storeName, segment, referralCode, cpfCnpj } = body
 
-    if (!name || !email || !password || !storeName) {
+    if (!name || !email || !password || !storeName || !cpfCnpj) {
       return error('Preencha todos os campos obrigatórios')
+    }
+
+    const cpfDigits = cpfCnpj.replace(/\D/g, '')
+    if (cpfDigits.length !== 11 && cpfDigits.length !== 14) {
+      return error('CPF/CNPJ inválido')
     }
 
     const existing = await prisma.user.findUnique({ where: { email } })
@@ -34,6 +39,7 @@ export async function POST(req: NextRequest) {
             slug,
             name: storeName,
             segment: segment || 'outros',
+            cpfCnpj: cpfCnpj,
             trialStartsAt: new Date(),
             trialEndsAt: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000), // 14 days from now
             settings: { create: {} },
