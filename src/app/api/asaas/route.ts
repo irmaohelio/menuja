@@ -42,7 +42,7 @@ async function getOrCreateCustomer(store: any) {
   const res = await asaas(`/customers`, {
     method: "POST",
     body: JSON.stringify({
-      name: store.name,
+      name: store.name?.trim() || store.slug,
       email: store.email || `${store.slug}@menuja.com.br`,
       ...(phone ? { phone } : {}),
       ...(cpfCnpj ? { cpfCnpj } : {}),
