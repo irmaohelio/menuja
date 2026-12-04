@@ -136,10 +136,12 @@ export async function POST(req: NextRequest) {
     const customerId = await getOrCreateCustomer(store)
 
     // Reaproveita cobrança AVULSA em aberto do mesmo plano + mesma forma (evita duplicar)
+    let openList: any[] = []
     const listRes = await asaas(`/payments?customer=${customerId}&limit=50`)
     if (listRes.ok) {
       const list = await listRes.json()
-      const open = (list.data || [])
+      openList = list.data || []
+      const open = openList
         .filter((p: any) =>
           ["PENDING", "OVERDUE", "AWAITING_RISK_ANALYSIS"].includes(p.status) &&
           p.externalReference === `${storeId}_${planId}` &&
@@ -158,12 +160,9 @@ export async function POST(req: NextRequest) {
     }
 
     // Limpa cobranças em aberto do mesmo plano com OUTRA forma (evita duplicidade)
-    if (listRes.ok) {
-      const list = await listRes.json()
-      for (const p of list.data || []) {
-        if (["PENDING", "OVERDUE", "AWAITING_RISK_ANALYSIS"].includes(p.status) && p.externalReference === `${storeId}_${planId}`) {
-          await asaas(`/payments/${p.id}`, { method: "DELETE" })
-        }
+    for (const p of openList) {
+      if (["PENDING", "OVERDUE", "AWAITING_RISK_ANALYSIS"].includes(p.status) && p.externalReference === `${storeId}_${planId}`) {
+        await asaas(`/payments/${p.id}`, { method: "DELETE" })
       }
     }
 
