@@ -32,7 +32,11 @@ async function getOrCreateCustomer(store: any) {
   if (store.asaasCustomerId) {
     try {
       const res = await asaas(`/customers/${store.asaasCustomerId}`)
-      if (res.ok) return store.asaasCustomerId
+      if (res.ok) {
+        const c = await res.json()
+        // Cliente removido na Asaas (GET ainda retorna 200 com deleted:true) → recria
+        if (!c.deleted) return store.asaasCustomerId
+      }
     } catch {}
   }
 
@@ -185,7 +189,7 @@ export async function POST(req: NextRequest) {
     if (!res.ok) {
       const err = await res.text()
       console.error("Asaas payment error:", err)
-      return NextResponse.json({ error: "Failed to create payment" }, { status: 500 })
+      return NextResponse.json({ error: `Failed to create payment: ${err.slice(0, 200)}` }, { status: 500 })
     }
 
     const payment = await res.json()
