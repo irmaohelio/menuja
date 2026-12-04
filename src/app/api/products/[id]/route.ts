@@ -24,6 +24,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       image: body.image,
       price: body.price,
       promoPrice: body.promoPrice,
+      costPrice: body.costPrice ?? null,
       categoryId: body.categoryId,
       isActive: body.isActive,
       isAvailable: body.isAvailable,

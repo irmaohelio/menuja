@@ -87,6 +87,38 @@ export default function AdminDashboard() {
         ))}
       </div>
 
+      {/* Receita mensal */}
+      {stats.monthly && (
+        <div className="mt-8 bg-white rounded-2xl border p-6">
+          <h2 className="text-xl font-bold mb-1">📊 Receita mensal</h2>
+          <p className="text-sm text-gray-500 mb-4">Receita, custo de compra e lucro por mês (pedidos cancelados não contam)</p>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-left text-gray-500 border-b">
+                  <th className="py-2 pr-4">Mês</th>
+                  <th className="py-2 pr-4">Pedidos</th>
+                  <th className="py-2 pr-4">Receita</th>
+                  <th className="py-2 pr-4">Custo</th>
+                  <th className="py-2">Lucro</th>
+                </tr>
+              </thead>
+              <tbody>
+                {stats.monthly.map((m: any, i: number) => (
+                  <tr key={i} className="border-b last:border-0">
+                    <td className="py-2 pr-4 font-medium">{m.label}</td>
+                    <td className="py-2 pr-4">{m.orders}</td>
+                    <td className="py-2 pr-4">R$ {m.revenue.toFixed(2)}</td>
+                    <td className="py-2 pr-4 text-gray-500">R$ {m.cost.toFixed(2)}</td>
+                    <td className={`py-2 font-bold ${m.profit >= 0 ? "text-green-600" : "text-red-600"}`}>R$ {m.profit.toFixed(2)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
       {/* Referral Program */}
       <div className="mt-8 bg-gradient-to-r from-purple-500 to-pink-500 rounded-2xl p-6 text-white">
         <h2 className="text-xl font-bold mb-2">🎁 Indique e Ganhe</h2>

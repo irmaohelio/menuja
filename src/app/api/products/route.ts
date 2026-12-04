@@ -43,6 +43,7 @@ export async function POST(req: NextRequest) {
       image: body.image,
       price: body.price,
       promoPrice: body.promoPrice,
+      costPrice: body.costPrice ?? null,
       isFeatured: body.isFeatured || false,
       isPizza: body.isPizza || false,
       isAvailable: body.isAvailable !== false,

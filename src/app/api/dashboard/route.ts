@@ -38,6 +38,39 @@ export async function GET() {
     where: { storeId: store.id, status: { in: ['received', 'confirmed', 'preparing'] } },
   })
 
+  // Receita mensal (últimos 6 meses) — receita, custo de compra e lucro
+  const sixMonthsAgo = new Date(today.getFullYear(), today.getMonth() - 5, 1)
+
+  const monthlyOrders = await prisma.order.findMany({
+    where: { storeId: store.id, createdAt: { gte: sixMonthsAgo }, status: { not: 'cancelled' } },
+    select: {
+      total: true,
+      createdAt: true,
+      items: { select: { quantity: true, product: { select: { costPrice: true } } } },
+    },
+    orderBy: { createdAt: 'asc' },
+  })
+
+  const monthLabels = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
+  const monthlyMap = new Map<string, { label: string; orders: number; revenue: number; cost: number }>()
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(today.getFullYear(), today.getMonth() - i, 1)
+    monthlyMap.set(`${d.getFullYear()}-${d.getMonth()}`, {
+      label: `${monthLabels[d.getMonth()]}/${String(d.getFullYear()).slice(2)}`,
+      orders: 0, revenue: 0, cost: 0,
+    })
+  }
+  for (const o of monthlyOrders) {
+    const m = monthlyMap.get(`${o.createdAt.getFullYear()}-${o.createdAt.getMonth()}`)
+    if (!m) continue
+    m.orders += 1
+    m.revenue += o.total
+    for (const item of o.items) {
+      if (item.product?.costPrice) m.cost += item.quantity * item.product.costPrice
+    }
+  }
+  const monthly = Array.from(monthlyMap.values()).map(m => ({ ...m, profit: m.revenue - m.cost }))
+
   return success({
     todayRevenue: sum(todayOrders),
     weekRevenue: sum(weekOrders),
@@ -48,6 +81,7 @@ export async function GET() {
     totalProducts,
     totalCategories,
     pendingOrders,
+    monthly,
     isOpen: store.isOpen,
   })
 }

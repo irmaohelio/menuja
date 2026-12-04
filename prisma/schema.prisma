@@ -209,6 +209,7 @@ model Product {
   image         String?
   price         Float
   promoPrice    Float?
+  costPrice     Float?
   isActive      Boolean  @default(true)
   isAvailable   Boolean  @default(true) // false = esgotado (segue visível no cardápio)
   isFeatured    Boolean  @default(false)

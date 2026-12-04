@@ -342,7 +342,7 @@ export default function PlanosPage() {
               ? `Seu plano atual: ${trial.plan.toUpperCase()}`
               : trial?.planStatus === "pending"
                 ? "Você tem um pagamento pendente. Finalize para ativar seu plano."
-                : "Você está no período de teste gratuito de 14 dias."}
+                : "Você está no período de teste gratuito de 30 dias."}
         </p>
       </div>
 

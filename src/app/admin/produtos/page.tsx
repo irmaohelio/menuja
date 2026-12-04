@@ -28,7 +28,7 @@ export default function ProdutosPage() {
   const [editing, setEditing] = useState<any>(null)
   const [saving, setSaving] = useState(false)
   const [form, setForm] = useState({
-    name: "", description: "", price: "", promoPrice: "", categoryId: "", isFeatured: false, hasSizes: false, hasExtras: false, image: "", isAvailable: true, isActive: true,
+    name: "", description: "", price: "", promoPrice: "", costPrice: "", categoryId: "", isFeatured: false, hasSizes: false, hasExtras: false, image: "", isAvailable: true, isActive: true,
   })
   const [adicionais, setAdicionais] = useState<Adicional[]>([])
   const [addName, setAddName] = useState("")
@@ -154,6 +154,7 @@ export default function ProdutosPage() {
       ...form,
       price: parseFloat(form.price) || 0,
       promoPrice: form.promoPrice ? parseFloat(form.promoPrice) : null,
+      costPrice: form.costPrice ? parseFloat(form.costPrice) : null,
       optionGroups: form.hasExtras && adicionais.length > 0 ? [{
         name: "Adicionais", required: false, minQty: 0, maxQty: 20,
         options: adicionais.map(a => ({ name: a.name, price: parseFloat(a.price) || 0, isDefault: false, isActive: a.isActive !== false })),
@@ -223,7 +224,7 @@ export default function ProdutosPage() {
   }
 
   const resetForm = () => {
-    setForm({ name: "", description: "", price: "", promoPrice: "", categoryId: "", isFeatured: false, hasSizes: false, hasExtras: false, image: "", isAvailable: true, isActive: true })
+    setForm({ name: "", description: "", price: "", promoPrice: "", costPrice: "", categoryId: "", isFeatured: false, hasSizes: false, hasExtras: false, image: "", isAvailable: true, isActive: true })
     setAdicionais([])
     setPizzaSizes([])
   }
@@ -232,7 +233,7 @@ export default function ProdutosPage() {
     setEditing(p)
     setForm({
       name: p.name, description: p.description || "", price: String(p.price),
-      promoPrice: p.promoPrice ? String(p.promoPrice) : "", categoryId: p.categoryId || "",
+      promoPrice: p.promoPrice ? String(p.promoPrice) : "", costPrice: p.costPrice ? String(p.costPrice) : "", categoryId: p.categoryId || "",
       isFeatured: p.isFeatured, hasSizes: p.isPizza || (p.pizzaSizes?.length > 0), hasExtras: p.optionGroups?.[0]?.options?.length > 0, image: p.image || "",
       isAvailable: p.isAvailable !== false, isActive: p.isActive !== false,
     })
@@ -246,7 +247,7 @@ export default function ProdutosPage() {
     setEditing(null)
     setForm({
       name: p.name + " (cópia)", description: p.description || "", price: String(p.price),
-      promoPrice: p.promoPrice ? String(p.promoPrice) : "", categoryId: p.categoryId || "",
+      promoPrice: p.promoPrice ? String(p.promoPrice) : "", costPrice: p.costPrice ? String(p.costPrice) : "", categoryId: p.categoryId || "",
       isFeatured: false, hasSizes: p.isPizza || (p.pizzaSizes?.length > 0), hasExtras: p.optionGroups?.[0]?.options?.length > 0, image: p.image || "",
       isAvailable: true, isActive: true,
     })
@@ -537,6 +538,14 @@ export default function ProdutosPage() {
                   </div>
                 </div>
               )}
+
+              {/* Preço de compra (custo) */}
+              <div>
+                <label className="block text-sm font-medium mb-1">💰 Preço de compra (custo)</label>
+                <input type="number" step="0.01" value={form.costPrice} onChange={e => setForm({...form, costPrice: e.target.value})}
+                  className="w-full px-4 py-3 border rounded-xl" placeholder="Opcional — quanto você paga" />
+                <p className="text-xs text-gray-500 mt-1">Usado para calcular o lucro no relatório de receita mensal</p>
+              </div>
 
               {/* Tamanhos por preço */}
               {form.hasSizes && (

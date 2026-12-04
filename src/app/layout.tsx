@@ -1,5 +1,17 @@
 import type { Metadata, Viewport } from "next";
+import { Sora, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
+
+const sora = Sora({
+  subsets: ["latin"],
+  variable: "--font-sora",
+  weight: ["400", "600", "700", "800"],
+});
+const jakarta = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  variable: "--font-jakarta",
+  weight: ["400", "500", "600", "700", "800"],
+});
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -10,7 +22,7 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   title: "MenuJá - Cardápio Digital Online | Crie sua Loja Grátis",
-  description: "Crie seu cardápio digital e receba pedidos online. Ideal para pizzarias, lanchonetes, açaíterias e delivery. Teste grátis por 14 dias!",
+  description: "Crie seu cardápio digital e receba pedidos online. Ideal para pizzarias, lanchonetes, açaíterias e delivery. Teste grátis por 30 dias!",
   keywords: ["cardápio digital", "cardápio online", "delivery online", "loja virtual", "pedidos online", "cardápio delivery", "menu digital", "pizzaria online", "lanche delivery", "açaí online"],
   authors: [{ name: "MenuJá" }],
   creator: "MenuJá",
@@ -32,7 +44,7 @@ export const metadata: Metadata = {
     locale: "pt_BR",
     url: "https://menuja.app.br",
     title: "MenuJá - Crie seu Cardápio Digital Grátis",
-    description: "Receba pedidos online com seu próprio cardápio digital. Simples, rápido e sem complicação. Teste grátis por 14 dias!",
+    description: "Receba pedidos online com seu próprio cardápio digital. Simples, rápido e sem complicação. Teste grátis por 30 dias!",
     siteName: "MenuJá",
     images: [
       {
@@ -46,7 +58,7 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     title: "MenuJá - Crie seu Cardápio Digital Grátis",
-    description: "Receba pedidos online com seu próprio cardápio digital. Teste grátis por 14 dias!",
+    description: "Receba pedidos online com seu próprio cardápio digital. Teste grátis por 30 dias!",
     images: ["/og-image.png"],
   },
   robots: {
@@ -89,7 +101,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 "@type": "Offer",
                 "price": "0",
                 "priceCurrency": "BRL",
-                "description": "Teste grátis por 14 dias"
+                "description": "Teste grátis por 30 dias"
               },
               "aggregateRating": {
                 "@type": "AggregateRating",
@@ -100,7 +112,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           }}
         />
       </head>
-      <body className="bg-gray-50 text-gray-900 antialiased">{children}</body>
+      <body className={`bg-gray-50 text-gray-900 antialiased ${sora.variable} ${jakarta.variable}`}>{children}</body>
     </html>
   );
 }

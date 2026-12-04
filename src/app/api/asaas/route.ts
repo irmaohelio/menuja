@@ -60,20 +60,6 @@ async function getOrCreateCustomer(store: any) {
   return customer.id
 }
 
-// Busca a 1ª cobrança em aberto de uma assinatura (com pequenas tentativas)
-async function getOpenPayment(subscriptionId: string) {
-  for (let attempt = 0; attempt < 4; attempt++) {
-    const res = await asaas(`/subscriptions/${subscriptionId}/payments`)
-    if (res.ok) {
-      const data = await res.json()
-      const open = (data.data || []).find((p: any) => ["PENDING", "OVERDUE", "AWAITING_RISK_ANALYSIS"].includes(p.status))
-      if (open) return open
-    }
-    await sleep(1200)
-  }
-  return null
-}
-
 async function buildPaymentInfo(payment: any, method: PaymentMethod) {
   if (method === "pix") {
     const pixRes = await asaas(`/payments/${payment.id}/pixQrCode`)
@@ -131,52 +117,67 @@ export async function POST(req: NextRequest) {
 
     const billingType = toBillingType(paymentMethod)
 
-    // Se já tem plano ativo, não gera nada
-    if (store.planStatus === "active") {
+    // Bloqueia apenas se o plano ainda está dentro da validade.
+    // Plano vencido (planExpiresAt no passado) permite renovar.
+    const planValid =
+      store.planStatus === "active" &&
+      (!store.planExpiresAt || new Date(store.planExpiresAt) > new Date())
+    if (planValid) {
       return NextResponse.json({ error: "Você já possui uma assinatura ativa." }, { status: 409 })
     }
 
-    // Reaproveita assinatura/cobrança em aberto do mesmo plano (evita duplicar)
+    // Compat: cancela assinatura recorrente antiga (fluxo legado) — nada de cobrança automática
     if (store.asaasSubscriptionId) {
-      const subRes = await asaas(`/subscriptions/${store.asaasSubscriptionId}`)
-      if (subRes.ok) {
-        const existingSub = await subRes.json()
-        const [refStore, refPlan] = (existingSub.externalReference || "").split("_")
-        const samePlan = refStore === storeId && refPlan === planId
-
-        if (samePlan) {
-          const open = await getOpenPayment(store.asaasSubscriptionId)
-          if (open && open.billingType === billingType) {
-            // Mesma assinatura, mesma forma → devolve a cobrança em aberto
-            const paymentInfo = await buildPaymentInfo(open, paymentMethod)
-            return NextResponse.json({
-              success: true,
-              reused: true,
-              subscription: { id: existingSub.id, status: existingSub.status, value: existingSub.value, nextDueDate: existingSub.nextDueDate },
-              payment: { method: paymentMethod, ...paymentInfo },
-            })
-          }
-        }
-        // Assinatura inativa, de outro plano, ou sem cobrança em aberto → cancela e cria nova
-        await cancelSubscription(store.asaasSubscriptionId)
-      }
+      await cancelSubscription(store.asaasSubscriptionId)
+      await prisma.store.update({ where: { id: storeId }, data: { asaasSubscriptionId: null } })
     }
 
     // Get or create Asaas customer
     const customerId = await getOrCreateCustomer(store)
 
-    // nextDueDate é obrigatório na Asaas (primeira cobrança)
-    const dueDays = paymentMethod === "boleto" ? 3 : 1
-    const nextDueDate = new Date(Date.now() + dueDays * 864e5).toISOString().slice(0, 10)
+    // Reaproveita cobrança AVULSA em aberto do mesmo plano + mesma forma (evita duplicar)
+    const listRes = await asaas(`/payments?customer=${customerId}&limit=50`)
+    if (listRes.ok) {
+      const list = await listRes.json()
+      const open = (list.data || [])
+        .filter((p: any) =>
+          ["PENDING", "OVERDUE", "AWAITING_RISK_ANALYSIS"].includes(p.status) &&
+          p.externalReference === `${storeId}_${planId}` &&
+          p.billingType === billingType
+        )
+        .sort((a: any, b: any) => (a.dueDate || "").localeCompare(b.dueDate || ""))[0]
+      if (open) {
+        await prisma.store.update({ where: { id: storeId }, data: { plan: planId, planStatus: "pending" } })
+        const paymentInfo = await buildPaymentInfo(open, paymentMethod)
+        return NextResponse.json({
+          success: true,
+          reused: true,
+          payment: { method: paymentMethod, ...paymentInfo },
+        })
+      }
+    }
 
-    const res = await asaas(`/subscriptions`, {
+    // Limpa cobranças em aberto do mesmo plano com OUTRA forma (evita duplicidade)
+    if (listRes.ok) {
+      const list = await listRes.json()
+      for (const p of list.data || []) {
+        if (["PENDING", "OVERDUE", "AWAITING_RISK_ANALYSIS"].includes(p.status) && p.externalReference === `${storeId}_${planId}`) {
+          await asaas(`/payments/${p.id}`, { method: "DELETE" })
+        }
+      }
+    }
+
+    // Cobrança AVULSA (sem assinatura) — gerada só quando o cliente escolhe o plano
+    const dueDays = paymentMethod === "boleto" ? 3 : 1
+    const dueDate = new Date(Date.now() + dueDays * 864e5).toISOString().slice(0, 10)
+
+    const res = await asaas(`/payments`, {
       method: "POST",
       body: JSON.stringify({
         customer: customerId,
         billingType,
         value: plan.value,
-        cycle: plan.cycle,
-        nextDueDate,
+        dueDate,
         description: `MenuJá - ${plan.name}`,
         externalReference: `${storeId}_${planId}`,
       }),
@@ -184,27 +185,20 @@ export async function POST(req: NextRequest) {
 
     if (!res.ok) {
       const err = await res.text()
-      console.error("Asaas subscription error:", err)
-      return NextResponse.json({ error: "Failed to create subscription" }, { status: 500 })
+      console.error("Asaas payment error:", err)
+      return NextResponse.json({ error: "Failed to create payment" }, { status: 500 })
     }
 
-    const subscription = await res.json()
-    const open = await getOpenPayment(subscription.id)
-    const paymentInfo = open ? await buildPaymentInfo(open, paymentMethod) : {}
+    const payment = await res.json()
+    const paymentInfo = await buildPaymentInfo(payment, paymentMethod)
 
     await prisma.store.update({
       where: { id: storeId },
-      data: { plan: planId, planStatus: "pending", asaasSubscriptionId: subscription.id },
+      data: { plan: planId, planStatus: "pending", asaasSubscriptionId: null },
     })
 
     return NextResponse.json({
       success: true,
-      subscription: {
-        id: subscription.id,
-        status: subscription.status,
-        value: subscription.value,
-        nextDueDate: subscription.nextDueDate,
-      },
       payment: { method: paymentMethod, ...paymentInfo },
     })
   } catch (error: any) {

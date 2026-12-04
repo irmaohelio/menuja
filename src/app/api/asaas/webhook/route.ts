@@ -48,7 +48,10 @@ async function handlePaymentConfirmed(payment: any) {
   if (!resolved) return
   const { storeId, planId } = resolved
 
-  const expiresAt = new Date()
+  // Renovação antes de vencer: soma em cima da validade atual (não perde dias pagos)
+  const current = await prisma.store.findUnique({ where: { id: storeId }, select: { planExpiresAt: true } })
+  const base = current?.planExpiresAt && new Date(current.planExpiresAt) > new Date() ? new Date(current.planExpiresAt) : new Date()
+  const expiresAt = new Date(base)
   switch (planId) {
     case "semiannual": expiresAt.setMonth(expiresAt.getMonth() + 6); break
     case "annual": expiresAt.setFullYear(expiresAt.getFullYear() + 1); break
