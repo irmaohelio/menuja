@@ -19,6 +19,7 @@ export async function GET(req: NextRequest) {
         name: true,
         plan: true,
         planStatus: true,
+        asaasCustomerId: true,
         trialStartsAt: true,
         trialEndsAt: true,
         planExpiresAt: true,
@@ -31,6 +32,27 @@ export async function GET(req: NextRequest) {
     })
 
     if (!store) return error('Loja não encontrada', 404)
+
+    // Reconcilia 'pending': só é pendente se EXISTE cobrança em aberto na Asaas.
+    // Evita banner "pagamento pendente" quando nenhum boleto/PIX foi criado.
+    let planStatus = store.planStatus
+    if (planStatus === 'pending' && store.asaasCustomerId && process.env.ASAAS_API_KEY) {
+      try {
+        const res = await fetch(`https://api.asaas.com/v3/payments?customer=${store.asaasCustomerId}&limit=20`, {
+          headers: { access_token: process.env.ASAAS_API_KEY },
+        })
+        if (res.ok) {
+          const data = await res.json()
+          const hasOpen = (data.data || []).some((p: any) =>
+            ['PENDING', 'OVERDUE', 'AWAITING_RISK_ANALYSIS'].includes(p.status)
+          )
+          if (!hasOpen) {
+            planStatus = null
+            await prisma.store.update({ where: { id: store.id }, data: { planStatus: null } })
+          }
+        }
+      } catch {}
+    }
 
     const now = new Date()
     const addDays = (d: Date, days: number) => new Date(d.getTime() + days * DAY)
@@ -81,7 +103,7 @@ export async function GET(req: NextRequest) {
     return success({
       storeId: store.id,
       plan: store.plan,
-      planStatus: store.planStatus,
+      planStatus,
       trialStartsAt: store.trialStartsAt,
       trialEndsAt,
       planExpiresAt,

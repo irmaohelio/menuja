@@ -336,13 +336,15 @@ export default function PlanosPage() {
       <div className="text-center mb-8">
         <h1 className="text-3xl font-bold mb-2">Escolha seu plano</h1>
         <p className="text-gray-500">
-          {trial?.isBlocked 
-            ? "Seu período de teste expirou. Escolha um plano para continuar."
-            : trial?.isPaid 
-              ? `Seu plano atual: ${trial.plan.toUpperCase()}`
-              : trial?.planStatus === "pending"
-                ? "Você tem um pagamento pendente. Finalize para ativar seu plano."
-                : "Você está no período de teste gratuito de 30 dias."}
+          {trial?.planStatus === "pending"
+            ? "Você tem um pagamento pendente. Finalize para ativar seu plano."
+            : trial?.isPlanExpired
+              ? "Seu plano venceu. Escolha um plano para renovar e continuar vendendo."
+              : trial?.isBlocked
+                ? "Seu período de teste expirou. Escolha um plano para continuar."
+                : trial?.isPaid
+                  ? `Seu plano atual: ${trial.plan.toUpperCase()}`
+                  : "Você está no período de teste gratuito de 30 dias."}
         </p>
       </div>
 
